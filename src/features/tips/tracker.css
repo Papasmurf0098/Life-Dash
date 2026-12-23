@@ -229,3 +229,8 @@
 @media (max-width: 410px) {
   .st-tabs button { font-size: .83rem; padding-inline: 2px; }
 }
+.st-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.st-comparison fieldset { min-width: 0; border: 1px solid var(--st-edge); padding: 16px; border-radius: 16px; align-content: start; }
+.st-comparison legend { color: var(--st-mint); padding: 0 6px; font-weight: 650; }
+.st-comparison summary { cursor: pointer; padding: 8px 0; }
+@media (max-width: 680px) { .st-comparison { grid-template-columns: minmax(0, 1fr); } }

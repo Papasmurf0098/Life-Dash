@@ -1,3 +1,4 @@
+import ShiftComparison from './ShiftComparison'
 import PaymentsPanel from './PaymentsPanel'
 import SettlementEditor from './SettlementEditor'
 import { loadLiveShift, saveLiveShift, type LiveShift } from './liveShift'
@@ -160,7 +161,10 @@ export default function TipTrackerPage() {
         }}>Undo</button>}
         <button className="st-text" onClick={() => setStatus('')}>Dismiss</button>
       </div>}
-      {tab === 'Planner' ? <ShiftPlanner remaining={goal ? roundMoney(goal - report.elapsed.projectedEarnings) : 0} /> : <>
+      {tab === 'Planner' ? <>
+        <ShiftComparison entries={entries} today={day} />
+        <ShiftPlanner remaining={goal ? roundMoney(goal - report.elapsed.projectedEarnings) : 0} />
+      </> : <>
         <Filters entries={entries} filters={filters} update={setFilters} />
         {tab === 'Payments' ? <PaymentsPanel entries={filtered} track={setPaymentEntry} /> : <>
         <section aria-label="Filtered totals" className="st-stats">
