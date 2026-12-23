@@ -1,3 +1,4 @@
+import SettlementEditor from './SettlementEditor'
 import { loadLiveShift, saveLiveShift, type LiveShift } from './liveShift'
 import { useEffect, useRef, useState } from 'react'
 import Icon from '../../shared/Icon'
@@ -67,6 +68,7 @@ export default function TipTrackerPage() {
   const [day, setDay] = useState(() => toLocalDateString(new Date()))
   const [filters, setFilters] = useState(initialFilters)
   const [tab, setTab] = useState('History')
+  const [paymentEntry, setPaymentEntry] = useState<ShiftEntry | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
   const [undo, setUndo] = useState<ShiftEntry[] | null>(null)
   const undoClock = useRef<LiveShift | null>(null)
@@ -167,7 +169,7 @@ export default function TipTrackerPage() {
         </section>
         {tab === 'Insights'
           ? <Insights entries={entries} filtered={filtered} totals={totals} today={today} />
-          : <ShiftHistory entries={entries} filtered={filtered} edit={setEditor}
+          : <ShiftHistory entries={entries} filtered={filtered} edit={setEditor} track={setPaymentEntry}
               remove={shift => {
                 const error = commit(entries.filter(item => item.id !== shift.id), 'Shift deleted')
                 if (error) setStatus(error)
@@ -182,6 +184,8 @@ export default function TipTrackerPage() {
                 return error
               }} />}
       </>}
+      {paymentEntry && <SettlementEditor entry={paymentEntry} close={() => setPaymentEntry(null)}
+        save={updated => commit(entries.map(entry => entry.id === updated.id ? updated : entry), 'Payments saved')} />}
       {editor && <ShiftDialog editor={editor} close={() => setEditor(null)} entries={entries} save={save} />}
     </div>
   )

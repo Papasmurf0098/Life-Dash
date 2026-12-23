@@ -1,3 +1,4 @@
+import { parseSettlement, type Settlement } from './settlement'
 import { announceDataChange } from '../../shared/events'
 
 export const TIP_STORAGE_KEY = 'shiftDataV5_4'
@@ -40,6 +41,7 @@ export interface ShiftEntry {
   guests: number | null
   cashTips: number | null
   clock: ShiftClock | null
+  settlement?: Settlement
 }
 
 export interface ShiftTotals {
@@ -154,6 +156,7 @@ export function normalizeShift(value: unknown): ShiftEntry | null {
     guests: Number.isSafeInteger(guests) && guests > 0 ? guests : null,
     cashTips: cashTips !== null && cashTips >= 0 && cashTips <= tips ? cashTips : null,
     clock: minutes ? clock : null,
+    settlement: raw.settlement === undefined ? undefined : parseSettlement(raw.settlement, '9999-12-31'),
     ...calculateEarnings(hours, tips, foodSales ?? 0, liquorSales ?? 0),
     tags,
     notes: typeof raw.notes === 'string' ? raw.notes.trim() : '',

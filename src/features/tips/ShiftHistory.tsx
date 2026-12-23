@@ -17,6 +17,7 @@ interface Props {
   entries: ShiftEntry[]
   filtered: ShiftEntry[]
   edit: (editor: Editor) => void
+  track: (shift: ShiftEntry) => void
   remove: (shift: ShiftEntry) => void
   importShifts: (entries: ShiftEntry[], source: ShiftEntry[]) => string
 }
@@ -71,7 +72,7 @@ function Transfer({ entries, filtered, importShifts }: Pick<Props, 'entries' | '
   )
 }
 
-export default function ShiftHistory({ entries, filtered, edit, remove, importShifts }: Props) {
+export default function ShiftHistory({ entries, filtered, edit, track, remove, importShifts }: Props) {
   const [sort, setSort] = useState('Newest')
   const ordered = filtered.toReversed()
   if (sort === 'Highest hourly') ordered.sort((a, b) => b.hourly - a.hourly)
@@ -113,6 +114,7 @@ export default function ShiftHistory({ entries, filtered, edit, remove, importSh
               {entry.notes && <p>{entry.notes}</p>}
               <small>{entry.tags.join(' · ')}</small>
               <div className="st-tools">
+                <button className="st-text" onClick={() => track(entry)}>{entry.settlement ? 'Review payments' : 'Track payment'}</button>
                 <button className="st-text" onClick={() => edit({ entry })}>Edit</button>
                 <button className="st-text" onClick={() => edit({ entry, copy: true })}>Reuse shift</button>
                 <button className="st-text st-loss" onClick={() => remove(entry)}>Delete</button>

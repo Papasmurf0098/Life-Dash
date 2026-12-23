@@ -102,6 +102,7 @@ export default function ShiftDialog({ editor, entries, close, save }: Props) {
         event.preventDefault()
         if (clock && !minutes) return setError('Check the times and unpaid break. Paid time must be positive and under 24 hours.')
         const shift = normalizeShift({
+          settlement: editing ? entry.settlement : undefined,
           id: editing ? entry.id : editor.live?.id,
           date: draft.date, section: draft.section, service: draft.service, hours, clock,
           tips, cashTips: draft.split ? Number(draft.cash) : null,
