@@ -32,3 +32,18 @@ export function estimateOffer(entries: ShiftEntry[], offer: Offer, today: string
     high: roundMoney(rates[count - 1] * offer.hours),
   }
 }
+
+export function goalScenario(goal: number, earned: number, offers: { hours: number, expected: number }[]) {
+  let hours = 0
+  let cents = 0
+  for (const offer of offers) {
+    if (!(offer.hours > 0 && offer.hours < 24) || !Number.isFinite(offer.expected)) {
+      throw new Error('Complete the hours and pay estimate first.')
+    }
+    hours += offer.hours
+    cents += Math.round(offer.expected * 100)
+  }
+  const gapCents = Math.max(0, Math.round(goal * 100) - Math.round(earned * 100) - cents)
+  const extraMinutes = gapCents === 0 ? 0 : cents > 0 ? Math.ceil(gapCents * 60 * hours / cents) : null
+  return { gap: gapCents / 100, plannedHours: roundMoney(hours), extraMinutes }
+}

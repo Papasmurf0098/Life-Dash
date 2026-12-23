@@ -162,7 +162,7 @@ export default function TipTrackerPage() {
         <button className="st-text" onClick={() => setStatus('')}>Dismiss</button>
       </div>}
       {tab === 'Planner' ? <>
-        <ShiftComparison entries={entries} today={day} />
+        <ShiftComparison entries={entries} today={day} goal={goal} earned={report.elapsed.projectedEarnings} weekEnd={toLocalDateString(report.end)} />
         <ShiftPlanner remaining={goal ? roundMoney(goal - report.elapsed.projectedEarnings) : 0} />
       </> : <>
         <Filters entries={entries} filters={filters} update={setFilters} />

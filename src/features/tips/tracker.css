@@ -234,3 +234,5 @@
 .st-comparison legend { color: var(--st-mint); padding: 0 6px; font-weight: 650; }
 .st-comparison summary { cursor: pointer; padding: 8px 0; }
 @media (max-width: 680px) { .st-comparison { grid-template-columns: minmax(0, 1fr); } }
+.st-scenario, .st-confirm { margin-top: 16px; }
+.st-confirm { display: block; padding: 12px 0; color: var(--life-gold); }
