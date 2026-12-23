@@ -1,7 +1,7 @@
 import { loadBulletinItems, parseBulletinItems, saveBulletinItems } from '../features/bulletin/bulletin'
 import { loadBudgetData, saveBudgetData } from '../features/budget/storage'
 import { buildExportPayload, parseBudgetData } from '../features/budget/budget'
-import { loadShiftEntries, parseShiftEntries, saveShiftEntries } from '../features/tips/tips'
+import { loadShiftEntries, loadWeeklyGoal, parseShiftEntries, readWeeklyGoal, saveShiftEntries, WEEKLY_GOAL_KEY } from '../features/tips/tips'
 
 export const LIFE_DASH_BACKUP_VERSION = 1
 
@@ -12,6 +12,7 @@ interface LifeDashBackup {
   modules: {
     bulletin: unknown
     tips: unknown
+    weeklyGoal: number
     budget: unknown
   }
 }
@@ -28,6 +29,7 @@ export function buildLifeDashBackup(): string {
     modules: {
       bulletin: loadBulletinItems(),
       tips: loadShiftEntries(),
+      weeklyGoal: loadWeeklyGoal(),
       budget: JSON.parse(buildExportPayload(loadBudgetData())) as unknown,
     },
   }
@@ -46,6 +48,9 @@ export function restoreLifeDashBackup(raw: unknown): void {
   saveBulletinItems(bulletin)
   saveShiftEntries(tips)
   saveBudgetData(budget)
+  if ('weeklyGoal' in raw.modules) {
+    window.localStorage.setItem(WEEKLY_GOAL_KEY, String(readWeeklyGoal(raw.modules.weeklyGoal)))
+  }
 }
 
 export function downloadLifeDashBackup(): void {
