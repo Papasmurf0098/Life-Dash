@@ -1,3 +1,4 @@
+import { parseSettlement, type Settlement } from './settlement'
 import { announceDataChange } from '../../shared/events'
 
 export const TIP_STORAGE_KEY = 'shiftDataV5_4'
@@ -40,6 +41,7 @@ export interface ShiftEntry {
   guests: number | null
   cashTips: number | null
   clock: ShiftClock | null
+  settlement?: Settlement
 }
 
 export interface ShiftTotals {
@@ -87,6 +89,7 @@ export interface ShiftClock {
   start: string
   end: string
   breakMinutes: number
+  elapsedMinutes?: number
 }
 
 export function workedMinutes(clock: ShiftClock): number | null {
@@ -94,7 +97,8 @@ export function workedMinutes(clock: ShiftClock): number | null {
   if (typeof clock.start !== 'string' || typeof clock.end !== 'string') return null
   if (!validTime.test(clock.start) || !validTime.test(clock.end)) return null
   const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
-  const duration = (minutes(clock.end) - minutes(clock.start) + 1440) % 1440
+  const duration = clock.elapsedMinutes ?? (minutes(clock.end) - minutes(clock.start) + 1440) % 1440
+  if (!Number.isInteger(duration) || duration < 1 || duration >= 1440) return null
   const unpaid = clock.breakMinutes
   return Number.isInteger(unpaid) && unpaid >= 0 && unpaid < duration ? duration - unpaid : null
 }
@@ -152,6 +156,7 @@ export function normalizeShift(value: unknown): ShiftEntry | null {
     guests: Number.isSafeInteger(guests) && guests > 0 ? guests : null,
     cashTips: cashTips !== null && cashTips >= 0 && cashTips <= tips ? cashTips : null,
     clock: minutes ? clock : null,
+    settlement: raw.settlement === undefined ? undefined : parseSettlement(raw.settlement, '9999-12-31'),
     ...calculateEarnings(hours, tips, foodSales ?? 0, liquorSales ?? 0),
     tags,
     notes: typeof raw.notes === 'string' ? raw.notes.trim() : '',

@@ -1,3 +1,4 @@
+import { previewImport } from '../features/tips/reports'
 import { loadBulletinItems, parseBulletinItems, saveBulletinItems } from '../features/bulletin/bulletin'
 import { loadBudgetData, saveBudgetData } from '../features/budget/storage'
 import { buildExportPayload, parseBudgetData } from '../features/budget/budget'
@@ -42,7 +43,9 @@ export function restoreLifeDashBackup(raw: unknown): void {
   }
 
   const bulletin = parseBulletinItems(raw.modules.bulletin)
-  const tips = parseShiftEntries(raw.modules.tips)
+  const tips = Array.isArray(raw.modules.tips) && raw.modules.tips.length === 0
+    ? []
+    : parseShiftEntries(previewImport(raw.modules.tips, []).shifts)
   const budget = parseBudgetData(raw.modules.budget)
 
   saveBulletinItems(bulletin)

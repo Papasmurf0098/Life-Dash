@@ -30,6 +30,14 @@ The Friday–Thursday chart opens the selected day’s shifts or starts a new en
 
 **Export filtered CSV** follows the visible history. **Export all JSON** saves every shift. Import can add new shifts by ID or replace history after preview. **Undo** reverses the last change until dismissed, another change or leaving the tracker. The full Life Dash backup also includes the weekly goal.
 
+## Live shifts, tip payments and planning
+
+**Start shift** saves one clock on this device. Use **Start break** and **Resume** for each unpaid break. **Finish shift** stops the clock after at least one paid minute. Review times and enter tips before saving. If you leave the editor, **Review shift** reopens the stopped clock. Elapsed time uses timestamps and whole paid minutes. Editing clock times manually uses local wall time. For shifts of 24 hours or more, log hours manually and discard the clock. Backups include completed shifts. An active clock stays on the device.
+
+In **Payments**, select work dates and choose **Track payment**. Leave actual tip-out blank to use the estimate, or enter zero if nothing was deducted. Add separate receipts when you receive tips by cash, payroll or another method. Enter just the tip portion of payroll. The statement groups receipts by shift date and shows any excess separately. Payment records stay separate from wage projections and Budget.
+
+In **Planner**, compare two offers using the same weekday, service and section over the last 12 completed Friday–Thursday weeks. The range uses the lowest and highest recorded hourly rates. The median drives the goal scenario. With fewer than three matches, enter an estimate. Include one or both offers in the current week to see the remaining gap and extra time at the combined rate. Scenarios last until you leave Planner.
+
 ## Local development
 
 Requires Node.js 22 or newer.

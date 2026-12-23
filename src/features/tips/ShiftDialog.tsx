@@ -1,3 +1,4 @@
+import { finishDraft, type LiveShift } from './liveShift'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { calculateEarnings, normalizeShift, roundMoney, SERVICES, TIP_TAGS, toLocalDateString, workedMinutes, type ShiftEntry } from './tips'
 import { money } from './reports'
@@ -21,6 +22,7 @@ export function Dialog({ title, close, children }: { title: string; close: () =>
 }
 
 export interface Editor {
+  live?: LiveShift
   entry?: ShiftEntry
   copy?: boolean
   date?: string
@@ -30,19 +32,20 @@ interface Props {
   editor: Editor
   entries: ShiftEntry[]
   close: () => void
-  save: (shift: ShiftEntry) => string
+  save: (shift: ShiftEntry) => Promise<string>
 }
 
-function initialDraft({ entry, copy, date }: Editor) {
+function initialDraft({ entry, copy, date, live }: Editor) {
+  const source = live ? finishDraft(live) : entry
   const values = copy ? undefined : entry
   return {
-    date: date ?? values?.date ?? toLocalDateString(new Date()),
-    section: entry?.section ?? '',
-    service: entry?.service ?? '',
-    timed: !!entry?.clock,
-    start: entry?.clock?.start ?? '',
-    end: entry?.clock?.end ?? '',
-    unpaid: String(entry?.clock?.breakMinutes ?? ''),
+    date: date ?? live?.startDate ?? values?.date ?? toLocalDateString(new Date()),
+    section: source?.section ?? '',
+    service: source?.service ?? '',
+    timed: !!source?.clock,
+    start: source?.clock?.start ?? '',
+    end: source?.clock?.end ?? '',
+    unpaid: String(source?.clock?.breakMinutes ?? ''),
     hours: entry && !entry.clock ? String(entry.hours) : '',
     split: values?.cashTips != null,
     cash: String(values?.cashTips ?? ''),
@@ -61,7 +64,13 @@ export default function ShiftDialog({ editor, entries, close, save }: Props) {
   const [error, setError] = useState('')
   const { entry, copy } = editor
   const editing = entry && !copy
-  const clock = draft.timed ? { start: draft.start, end: draft.end, breakMinutes: Number(draft.unpaid) } : null
+  const original = editor.live ? finishDraft(editor.live).clock : entry?.clock
+  const sameTimes = !copy && original && draft.start === original.start && draft.end === original.end &&
+    draft.date === (editor.live?.startDate ?? entry?.date)
+  const clock = draft.timed ? {
+    start: draft.start, end: draft.end, breakMinutes: Number(draft.unpaid),
+    elapsedMinutes: sameTimes ? original.elapsedMinutes : undefined,
+  } : null
   const minutes = clock && workedMinutes(clock)
   const hours = draft.timed ? (minutes ?? 0) / 60 : Number(draft.hours)
   const tips = draft.split ? roundMoney(Number(draft.cash) + Number(draft.card)) : Number(draft.tips)
@@ -87,19 +96,20 @@ export default function ShiftDialog({ editor, entries, close, save }: Props) {
   }
 
   return (
-    <Dialog title={editing ? 'Edit shift' : copy ? 'Reuse shift' : 'Log shift'} close={close}>
+    <Dialog title={editor.live ? 'Finish shift' : editing ? 'Edit shift' : copy ? 'Reuse shift' : 'Log shift'} close={close}>
       {copy && <p>Section, service and hours copied. Enter the new shift’s earnings.</p>}
-      <form className="st-form" onSubmit={event => {
+      <form className="st-form" onSubmit={async event => {
         event.preventDefault()
         if (clock && !minutes) return setError('Check the times and unpaid break. Paid time must be positive and under 24 hours.')
         const shift = normalizeShift({
-          id: editing ? entry.id : undefined,
+          settlement: editing ? entry.settlement : undefined,
+          id: editing ? entry.id : editor.live?.id,
           date: draft.date, section: draft.section, service: draft.service, hours, clock,
           tips, cashTips: draft.split ? Number(draft.cash) : null,
           foodSales: draft.food, liquorSales: draft.liquor, guests: draft.guests, notes: draft.notes, tags: draft.tags,
         })
         if (!shift) return setError('Enter a section, valid hours and tips.')
-        const message = save(shift)
+        const message = await save(shift)
         if (message) setError(message)
       }}>
         {field('date', 'Date', 'date', true)}

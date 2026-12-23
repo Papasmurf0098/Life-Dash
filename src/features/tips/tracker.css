@@ -219,3 +219,20 @@
 .shift-dialog:has(.st-submit) { padding-bottom: 0; }
 .tips-page .st-submit p { flex-basis: 100%; margin: 0; }
 .shift-dialog input { scroll-margin-bottom: 74px; }
+.st-live { background: var(--st-surface); padding: 10px 18px; margin-bottom: 14px; border-radius: 18px; border: 1px solid var(--st-edge); }
+.st-live strong { color: var(--st-mint); }
+.st-live .st-tools { margin-top: 10px; }
+.st-payment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--st-edge); border-radius: 14px; gap: 10px; min-width: 0; }
+.st-payment legend { color: var(--st-soft); font-size: .9rem; }
+@media (max-width: 440px) { .st-payment { grid-template-columns: 1fr; } }
+.st-balance { padding: 13px 0; border-top: 1px solid var(--st-edge); }
+@media (max-width: 410px) {
+  .st-tabs button { font-size: .83rem; padding-inline: 2px; }
+}
+.st-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.st-comparison fieldset { min-width: 0; border: 1px solid var(--st-edge); padding: 16px; border-radius: 16px; align-content: start; }
+.st-comparison legend { color: var(--st-mint); padding: 0 6px; font-weight: 650; }
+.st-comparison summary { cursor: pointer; padding: 8px 0; }
+@media (max-width: 680px) { .st-comparison { grid-template-columns: minmax(0, 1fr); } }
+.st-scenario, .st-confirm { margin-top: 16px; }
+.st-confirm { display: block; padding: 12px 0; color: var(--life-gold); }

@@ -1,3 +1,7 @@
+import ShiftComparison from './ShiftComparison'
+import PaymentsPanel from './PaymentsPanel'
+import SettlementEditor from './SettlementEditor'
+import { loadLiveShift, withShiftLock, writeClock, type LiveShift } from './liveShift'
 import { useEffect, useRef, useState } from 'react'
 import Icon from '../../shared/Icon'
 import { aggregateShifts, loadShiftEntries, loadWeeklyGoal, roundMoney, saveShiftEntries, SERVICES, TIP_STORAGE_KEY, TIP_TAGS, toLocalDateString, type ShiftEntry } from './tips'
@@ -5,6 +9,7 @@ import { filterShifts, initialFilters, localDay, money, weekReport } from './rep
 import WeekPanel, { ShiftPlanner } from './WeekPanel'
 import ShiftDialog, { type Editor } from './ShiftDialog'
 import ShiftHistory from './ShiftHistory'
+import LiveShiftPanel from './LiveShiftPanel'
 import Insights from './Insights'
 import './tracker.css'
 
@@ -65,8 +70,10 @@ export default function TipTrackerPage() {
   const [day, setDay] = useState(() => toLocalDateString(new Date()))
   const [filters, setFilters] = useState(initialFilters)
   const [tab, setTab] = useState('History')
+  const [paymentEntry, setPaymentEntry] = useState<ShiftEntry | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
   const [undo, setUndo] = useState<ShiftEntry[] | null>(null)
+  const undoClock = useRef<LiveShift | null>(null)
   const [status, setStatus] = useState('')
   const today = localDay(day)
   const report = weekReport(entries, today)
@@ -83,27 +90,44 @@ export default function TipTrackerPage() {
     }
   }, [])
 
-  function commit(next: ShiftEntry[], message: string, reversible = true) {
+  async function commit(next: ShiftEntry[], message: string, reversible = true, live?: LiveShift) {
     const sorted = next.toSorted((a, b) => a.date.localeCompare(b.date))
+    const expected = snapshot.current
     try {
-      if (localStorage.getItem(TIP_STORAGE_KEY) !== snapshot.current) {
-        return 'Shifts changed in another tab. Reload the tracker before saving.'
-      }
-      saveShiftEntries(sorted)
-      snapshot.current = localStorage.getItem(TIP_STORAGE_KEY)
+      return await withShiftLock(() => {
+        if (localStorage.getItem(TIP_STORAGE_KEY) !== expected) {
+          return 'Shifts changed. Reload the tracker before saving.'
+        }
+        if (live) {
+          const latest = loadLiveShift()
+          if (latest?.id !== live.id || latest.revision !== live.revision || entries.some(item => item.id === live.id)) {
+            return 'Clock changed. Close this editor and review the latest shift.'
+          }
+        }
+        saveShiftEntries(sorted)
+        snapshot.current = localStorage.getItem(TIP_STORAGE_KEY)
+        let notice = message
+        try {
+          if (live) writeClock(null, live)
+          if (!reversible && undoClock.current && !loadLiveShift()) writeClock(undoClock.current, null)
+        } catch {
+          notice = message + '. Check the clock before starting another shift.'
+        }
+        undoClock.current = live ?? null
+        setEntries(sorted)
+        setUndo(reversible ? entries : null)
+        setStatus(notice)
+        return ''
+      })
     } catch {
       return 'Unable to save shifts. Check device storage and try again.'
     }
-    setEntries(sorted)
-    setUndo(reversible ? entries : null)
-    setStatus(message)
-    return ''
   }
 
-  function save(shift: ShiftEntry) {
+  async function save(shift: ShiftEntry) {
     const editing = editor?.entry && !editor.copy
     const next = editing ? entries.map(item => item.id === shift.id ? shift : item) : [...entries, shift]
-    const error = commit(next, editing ? 'Shift updated' : 'Shift saved')
+    const error = await commit(next, editing ? 'Shift updated' : 'Shift saved', true, editor?.live)
     if (!error) {
       if (!filterShifts([shift], filters, today).length) setFilters(initialFilters)
       setEditor(null)
@@ -118,26 +142,32 @@ export default function TipTrackerPage() {
         <div><h1>Shift Tracker</h1><small>Pre-tax projections · Separate from Budget</small></div>
         <button className="st-primary" onClick={() => setEditor({})}><Icon name="plus" size={18} />Log shift</button>
       </header>
+      <LiveShiftPanel savedIds={new Set(entries.map(entry => entry.id))} review={live => setEditor({ live })}
+        openSaved={id => setEditor({ entry: entries.find(entry => entry.id === id) })} />
       <WeekPanel report={report} goal={goal} setGoal={setGoal} today={today} selectDay={(date, hasShifts) => {
         if (!hasShifts) return setEditor({ date })
         setFilters({ ...initialFilters, period: 'Custom', from: date, to: date })
         setTab('History')
       }} />
       <nav className="st-tabs" aria-label="Shift tools">
-        {['History', 'Insights', 'Planner'].map(name =>
+        {['History', 'Payments', 'Insights', 'Planner'].map(name =>
           <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>,
         )}
       </nav>
       {status && <div className="st-notice st-row" role="status">
         {status}
-        {undo && <button className="st-text" onClick={() => {
-          const error = commit(undo, 'Change undone', false)
+        {undo && <button className="st-text" onClick={async () => {
+          const error = await commit(undo, 'Change undone', false)
           if (error) setStatus(error)
         }}>Undo</button>}
         <button className="st-text" onClick={() => setStatus('')}>Dismiss</button>
       </div>}
-      {tab === 'Planner' ? <ShiftPlanner remaining={goal ? roundMoney(goal - report.elapsed.projectedEarnings) : 0} /> : <>
+      {tab === 'Planner' ? <>
+        <ShiftComparison entries={entries} today={day} goal={goal} earned={report.elapsed.projectedEarnings} weekEnd={toLocalDateString(report.end)} />
+        <ShiftPlanner remaining={goal ? roundMoney(goal - report.elapsed.projectedEarnings) : 0} />
+      </> : <>
         <Filters entries={entries} filters={filters} update={setFilters} />
+        {tab === 'Payments' ? <PaymentsPanel entries={filtered} track={setPaymentEntry} /> : <>
         <section aria-label="Filtered totals" className="st-stats">
           <div>Projected pay<b>{money(totals.projectedEarnings)}</b><small>{totals.shifts} {totals.shifts === 1 ? 'shift' : 'shifts'} · {totals.hours.toFixed(2)} hr</small></div>
           <div>Net tips<b>{money(totals.netTips)}</b><small>{money(totals.tips)} gross · −{money(totals.tipOut)} tip-out</small></div>
@@ -146,21 +176,24 @@ export default function TipTrackerPage() {
         </section>
         {tab === 'Insights'
           ? <Insights entries={entries} filtered={filtered} totals={totals} today={today} />
-          : <ShiftHistory entries={entries} filtered={filtered} edit={setEditor}
-              remove={shift => {
-                const error = commit(entries.filter(item => item.id !== shift.id), 'Shift deleted')
+          : <ShiftHistory entries={entries} filtered={filtered} edit={setEditor} track={setPaymentEntry}
+              remove={async shift => {
+                const error = await commit(entries.filter(item => item.id !== shift.id), 'Shift deleted')
                 if (error) setStatus(error)
                 else if (filters.section && !entries.some(item => item.id !== shift.id && item.section === filters.section)) {
                   setFilters({ ...filters, section: '' })
                 }
               }}
-              importShifts={(next, source) => {
+              importShifts={async (next, source) => {
                 if (source !== entries) return 'History changed. Choose your file again to review the updated totals.'
-                const error = commit(next, 'Shifts imported')
+                const error = await commit(next, 'Shifts imported')
                 if (!error) setFilters(initialFilters)
                 return error
               }} />}
+        </>}
       </>}
+      {paymentEntry && <SettlementEditor entry={paymentEntry} close={() => setPaymentEntry(null)}
+        save={updated => commit(entries.map(entry => entry.id === updated.id ? updated : entry), 'Payments saved')} />}
       {editor && <ShiftDialog editor={editor} close={() => setEditor(null)} entries={entries} save={save} />}
     </div>
   )
