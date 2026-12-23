@@ -1,3 +1,4 @@
+import { loadLiveShift, saveLiveShift, type LiveShift } from './liveShift'
 import { useEffect, useRef, useState } from 'react'
 import Icon from '../../shared/Icon'
 import { aggregateShifts, loadShiftEntries, loadWeeklyGoal, roundMoney, saveShiftEntries, SERVICES, TIP_STORAGE_KEY, TIP_TAGS, toLocalDateString, type ShiftEntry } from './tips'
@@ -68,6 +69,7 @@ export default function TipTrackerPage() {
   const [tab, setTab] = useState('History')
   const [editor, setEditor] = useState<Editor | null>(null)
   const [undo, setUndo] = useState<ShiftEntry[] | null>(null)
+  const undoClock = useRef<LiveShift | null>(null)
   const [status, setStatus] = useState('')
   const today = localDay(day)
   const report = weekReport(entries, today)
@@ -95,6 +97,7 @@ export default function TipTrackerPage() {
     } catch {
       return 'Unable to save shifts. Check device storage and try again.'
     }
+    undoClock.current = null
     setEntries(sorted)
     setUndo(reversible ? entries : null)
     setStatus(message)
@@ -102,10 +105,21 @@ export default function TipTrackerPage() {
   }
 
   function save(shift: ShiftEntry) {
+    const live = editor?.live
+    if (live) {
+      const latest = loadLiveShift()
+      if (latest?.id !== live.id || latest.revision !== live.revision || entries.some(item => item.id === live.id)) {
+        return 'Clock changed. Close this editor and review the latest shift.'
+      }
+    }
     const editing = editor?.entry && !editor.copy
     const next = editing ? entries.map(item => item.id === shift.id ? shift : item) : [...entries, shift]
     const error = commit(next, editing ? 'Shift updated' : 'Shift saved')
     if (!error) {
+      if (live) {
+        undoClock.current = live
+        void saveLiveShift(null, live).catch(() => setStatus('Shift saved. Check the clock before starting another shift.'))
+      }
       if (!filterShifts([shift], filters, today).length) setFilters(initialFilters)
       setEditor(null)
       setTab('History')
@@ -119,7 +133,8 @@ export default function TipTrackerPage() {
         <div><h1>Shift Tracker</h1><small>Pre-tax projections · Separate from Budget</small></div>
         <button className="st-primary" onClick={() => setEditor({})}><Icon name="plus" size={18} />Log shift</button>
       </header>
-      <LiveShiftPanel />
+      <LiveShiftPanel savedIds={new Set(entries.map(entry => entry.id))} review={live => setEditor({ live })}
+        openSaved={id => setEditor({ entry: entries.find(entry => entry.id === id) })} />
       <WeekPanel report={report} goal={goal} setGoal={setGoal} today={today} selectDay={(date, hasShifts) => {
         if (!hasShifts) return setEditor({ date })
         setFilters({ ...initialFilters, period: 'Custom', from: date, to: date })
@@ -133,8 +148,12 @@ export default function TipTrackerPage() {
       {status && <div className="st-notice st-row" role="status">
         {status}
         {undo && <button className="st-text" onClick={() => {
+          const restore = undoClock.current
           const error = commit(undo, 'Change undone', false)
           if (error) setStatus(error)
+          else if (restore && !loadLiveShift()) {
+            void saveLiveShift(restore, null).catch(() => setStatus('Change undone. Could not restore the clock.'))
+          }
         }}>Undo</button>}
         <button className="st-text" onClick={() => setStatus('')}>Dismiss</button>
       </div>}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { clockLabel, LIVE_KEY, loadLiveShift, paidMinutes, saveLiveShift, type LiveShift } from './liveShift'
+import { finishDraft, clockLabel, LIVE_KEY, loadLiveShift, paidMinutes, saveLiveShift, type LiveShift } from './liveShift'
 import { Dialog } from './ShiftDialog'
 import { SERVICES, toLocalDateString } from './tips'
 
@@ -7,7 +7,13 @@ function readClock() {
   try { return loadLiveShift() } catch { return undefined }
 }
 
-export default function LiveShiftPanel() {
+interface Props {
+  savedIds: Set<string>
+  review: (draft: LiveShift) => void
+  openSaved: (id: string) => void
+}
+
+export default function LiveShiftPanel({ savedIds, review, openSaved }: Props) {
   const [draft, setDraft] = useState(readClock)
   const [now, setNow] = useState(Date.now)
   const [mode, setMode] = useState<'start' | 'breaks' | 'discard' | null>(null)
@@ -45,9 +51,11 @@ export default function LiveShiftPanel() {
   async function change(next: LiveShift | null) {
     setBusy(true)
     try {
+      if (next?.endMs) finishDraft(next)
       await saveLiveShift(next, draft ?? null)
       setMode(null)
       setError('')
+      if (next?.endMs && !draft?.endMs) review(next)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save the clock.')
     } finally {
@@ -64,15 +72,22 @@ export default function LiveShiftPanel() {
 
   return (
     <section className="st-live" aria-label="Shift clock">
-      {draft ? <>
+      {draft && savedIds.has(draft.id) ? <div className="st-row">
+        <b>This shift is already saved.</b>
+        <button className="st-text" onClick={() => openSaved(draft.id)}>Open saved shift</button>
+        <button className="st-outline" onClick={() => change(null)}>Clear clock</button>
+      </div> : draft ? <>
         <div className="st-row">
-          <div><b>{draft.section} · {paused ? 'On break' : 'On shift'}</b>
+          <div><b>{draft.section} · {draft.endMs ? 'Ready to review' : paused ? 'On break' : 'On shift'}</b>
             <small>{draft.startDate} · Started {clockLabel(draft.startMs, draft.timeZone)} · {draft.breaks.length} breaks</small>
           </div>
           <strong>{Math.floor(minutes / 60)}h {minutes % 60}m paid</strong>
         </div>
         {invalid && <p role="alert">{invalid}</p>}
         <div className="st-tools">
+          {draft.endMs ? <button className="st-primary" disabled={!!invalid || minutes < 1} onClick={() => review(draft)}>Review shift</button> : <>
+          <button className="st-primary" disabled={busy || !!invalid || paused || minutes < 1}
+            onClick={() => update({ endMs: Date.now() })}>Finish shift</button>
           <button className="st-outline" disabled={busy || !!invalid} onClick={() => {
             const time = Date.now()
             const breaks = paused
@@ -80,6 +95,9 @@ export default function LiveShiftPanel() {
               : [...draft.breaks, { startMs: time, endMs: null }]
             void update({ breaks })
           }}>{paused ? 'Resume' : 'Start break'}</button>
+          {paused && <small>Resume to end the break before finishing.</small>}
+          {!paused && !minutes && <small>Finish after one paid minute.</small>}
+          </> }
           {!!draft.breaks.length && <button className="st-text" onClick={() => setMode('breaks')}>Edit breaks</button>}
           <button className="st-text st-loss" onClick={() => setMode('discard')}>Discard clock</button>
         </div>

@@ -67,3 +67,20 @@ export async function saveLiveShift(next: LiveShift | null, expected: LiveShift 
   if (navigator.locks) await navigator.locks.request(LIVE_KEY, write)
   else write()
 }
+
+export function finishDraft(draft: LiveShift) {
+  if (!draft.endMs || !draft.section.trim()) throw new Error('Finish the clock and enter a section first.')
+  const minutes = paidMinutes(draft, draft.endMs)
+  if (minutes < 1) throw new Error('A shift needs at least one paid minute.')
+  const elapsedMinutes = Math.floor((draft.endMs - draft.startMs) / 60000)
+  return {
+    id: draft.id, section: draft.section, service: draft.service,
+    hours: minutes / 60, date: draft.startDate,
+    clock: {
+      start: clockLabel(draft.startMs, draft.timeZone),
+      end: clockLabel(draft.endMs, draft.timeZone),
+      breakMinutes: elapsedMinutes - minutes,
+      elapsedMinutes,
+    },
+  }
+}

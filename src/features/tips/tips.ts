@@ -87,6 +87,7 @@ export interface ShiftClock {
   start: string
   end: string
   breakMinutes: number
+  elapsedMinutes?: number
 }
 
 export function workedMinutes(clock: ShiftClock): number | null {
@@ -94,7 +95,8 @@ export function workedMinutes(clock: ShiftClock): number | null {
   if (typeof clock.start !== 'string' || typeof clock.end !== 'string') return null
   if (!validTime.test(clock.start) || !validTime.test(clock.end)) return null
   const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
-  const duration = (minutes(clock.end) - minutes(clock.start) + 1440) % 1440
+  const duration = clock.elapsedMinutes ?? (minutes(clock.end) - minutes(clock.start) + 1440) % 1440
+  if (!Number.isInteger(duration) || duration < 1 || duration >= 1440) return null
   const unpaid = clock.breakMinutes
   return Number.isInteger(unpaid) && unpaid >= 0 && unpaid < duration ? duration - unpaid : null
 }

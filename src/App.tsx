@@ -1,3 +1,4 @@
+import { loadLiveShift, saveLiveShift } from './features/tips/liveShift'
 import { useEffect, useRef, useState } from 'react'
 import HomePage from './HomePage'
 import BudgetPage from './features/budget/App'
@@ -95,7 +96,7 @@ export default function App() {
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setBackupOpen(false)}>
           <section className="modal-card backup-card" role="dialog" aria-modal="true" aria-labelledby="backup-title" onMouseDown={(event) => event.stopPropagation()}>
             <div className="section-title-row"><div><h2 id="backup-title">Backup & restore</h2></div><button className="icon-action" type="button" onClick={() => setBackupOpen(false)}>Close</button></div>
-            <p>Includes Shifts, Budget, and archived Bulletin items. Restore replaces that data. Back up captures from inside Quick Capture.</p>
+            <p>Includes Shifts, Budget, and archived Bulletin items. Restore replaces that data. Active clocks stay on this device. Back up captures from inside Quick Capture.</p>
             <div className="backup-actions">
               <button className="primary-action" type="button" onClick={downloadLifeDashBackup}>Download full backup</button>
               <button className="secondary-action" type="button" onClick={() => importRef.current?.click()}>Restore from backup</button>
@@ -103,7 +104,12 @@ export default function App() {
                 const file = event.target.files?.[0]
                 if (!file) return
                 try {
-                  restoreLifeDashBackup(JSON.parse(await file.text()) as unknown)
+                  const data = JSON.parse(await file.text()) as unknown
+                  const live = loadLiveShift()
+                  const discard = live && !window.confirm('Keep your active shift clock during restore? Choose Cancel to review discarding it.')
+                  if (discard && !window.confirm('Discard the active clock and restore this backup? Cancel stops the restore.')) return
+                  restoreLifeDashBackup(data)
+                  if (discard) await saveLiveShift(null, live)
                   setRestoreMessage('Backup restored. Reloading Life Dash…')
                   window.setTimeout(() => window.location.reload(), 700)
                 } catch (error) {
