@@ -1,6 +1,8 @@
 import { announceDataChange } from '../../shared/events'
 
 export const TIP_STORAGE_KEY = 'shiftDataV5_4'
+export const WEEKLY_GOAL_KEY = 'life-dash-weekly-goal'
+export const SERVICES = ['Breakfast', 'Lunch', 'Dinner', 'Late night'] as const
 export const HOURLY_WAGE = 12
 export const FOOD_TIP_OUT_RATE = 0.02
 export const LIQUOR_TIP_OUT_RATE = 0.08
@@ -34,6 +36,10 @@ export interface ShiftEntry {
   hourly: number
   tags: string[]
   notes: string
+  service: string
+  guests: number | null
+  cashTips: number | null
+  clock: ShiftClock | null
 }
 
 export interface ShiftTotals {
@@ -64,7 +70,7 @@ function makeId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `shift_${Date.now()}_${Math.random().toString(36).slice(2)}`
 }
 
-function roundMoney(value: number): number {
+export function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
 }
 
@@ -77,39 +83,59 @@ export function normalizeSectionName(section: unknown): string {
     .join(' ')
 }
 
+export interface ShiftClock {
+  start: string
+  end: string
+  breakMinutes: number
+}
+
+export function workedMinutes(clock: ShiftClock): number | null {
+  const validTime = /^([01]\d|2[0-3]):[0-5]\d$/
+  if (typeof clock.start !== 'string' || typeof clock.end !== 'string') return null
+  if (!validTime.test(clock.start) || !validTime.test(clock.end)) return null
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+  const duration = (minutes(clock.end) - minutes(clock.start) + 1440) % 1440
+  const unpaid = clock.breakMinutes
+  return Number.isInteger(unpaid) && unpaid >= 0 && unpaid < duration ? duration - unpaid : null
+}
+
+export function calculateEarnings(hours: number, tips: number, foodSales: number, liquorSales: number) {
+  const basePay = roundMoney(hours * HOURLY_WAGE)
+  const foodTipOut = roundMoney(foodSales * FOOD_TIP_OUT_RATE)
+  const liquorTipOut = roundMoney(liquorSales * LIQUOR_TIP_OUT_RATE)
+  const tipOut = roundMoney(foodTipOut + liquorTipOut)
+  const netTips = roundMoney(tips - tipOut)
+  const projectedEarnings = roundMoney(basePay + netTips)
+  return {
+    basePay, foodTipOut, liquorTipOut, tipOut, netTips, projectedEarnings,
+    hourly: hours ? roundMoney(projectedEarnings / hours) : 0,
+  }
+}
+
+function optionalAmount(value: unknown) {
+  if (value == null || value === '') return null
+  const amount = Number(value)
+  return Number.isFinite(amount) ? roundMoney(amount) : null
+}
+
 export function normalizeShift(value: unknown): ShiftEntry | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const raw = value as Record<string, unknown>
   const date = String(raw.date ?? '').trim()
   const section = normalizeSectionName(raw.section)
-  const hours = Number(raw.hours ?? 0)
-  const tips = Number(raw.tips ?? 0)
-  const rawFoodSales = raw.foodSales === '' || raw.foodSales === null || raw.foodSales === undefined
-    ? null
-    : Number(raw.foodSales)
-  const foodSales = rawFoodSales !== null && Number.isFinite(rawFoodSales) ? rawFoodSales : null
-  const rawLiquorSales = raw.liquorSales === '' || raw.liquorSales === null || raw.liquorSales === undefined
-    ? null
-    : Number(raw.liquorSales)
-  const liquorSales = rawLiquorSales !== null && Number.isFinite(rawLiquorSales) ? rawLiquorSales : null
-
+  const clock = raw.clock as ShiftClock | null
+  const minutes = clock && workedMinutes(clock)
+  const hours = minutes ? minutes / 60 : Number(raw.hours)
+  const tips = roundMoney(Number(raw.tips ?? 0))
+  const foodSales = optionalAmount(raw.foodSales)
+  const liquorSales = optionalAmount(raw.liquorSales)
+  const cashTips = optionalAmount(raw.cashTips)
+  const guests = Number(raw.guests)
   if (
-    !date ||
-    !section ||
-    !Number.isFinite(hours) ||
-    !Number.isFinite(tips) ||
-    hours <= 0 ||
-    tips < 0 ||
-    (foodSales !== null && foodSales < 0) ||
-    (liquorSales !== null && liquorSales < 0)
+    !date || !section || !Number.isFinite(hours) || !Number.isFinite(tips) ||
+    hours <= 0 || tips < 0 || (foodSales ?? 0) < 0 || (liquorSales ?? 0) < 0
   ) return null
 
-  const basePay = roundMoney(hours * HOURLY_WAGE)
-  const foodTipOut = roundMoney((foodSales ?? 0) * FOOD_TIP_OUT_RATE)
-  const liquorTipOut = roundMoney((liquorSales ?? 0) * LIQUOR_TIP_OUT_RATE)
-  const tipOut = roundMoney(foodTipOut + liquorTipOut)
-  const netTips = roundMoney(tips - tipOut)
-  const projectedEarnings = roundMoney(basePay + netTips)
   const tags = Array.isArray(raw.tags)
     ? [...new Set(raw.tags.map(String).map((tag) => tag.trim().toLowerCase()).filter((tag) => TIP_TAGS.includes(tag as (typeof TIP_TAGS)[number])))]
     : []
@@ -119,16 +145,14 @@ export function normalizeShift(value: unknown): ShiftEntry | null {
     date,
     section,
     hours,
-    tips: roundMoney(tips),
-    foodSales: foodSales === null ? null : roundMoney(foodSales),
-    liquorSales: liquorSales === null ? null : roundMoney(liquorSales),
-    basePay,
-    foodTipOut,
-    liquorTipOut,
-    tipOut,
-    netTips,
-    projectedEarnings,
-    hourly: roundMoney(projectedEarnings / hours),
+    tips,
+    foodSales,
+    liquorSales,
+    service: SERVICES.find((name) => name === raw.service) ?? '',
+    guests: Number.isSafeInteger(guests) && guests > 0 ? guests : null,
+    cashTips: cashTips !== null && cashTips >= 0 && cashTips <= tips ? cashTips : null,
+    clock: minutes ? clock : null,
+    ...calculateEarnings(hours, tips, foodSales ?? 0, liquorSales ?? 0),
     tags,
     notes: typeof raw.notes === 'string' ? raw.notes.trim() : '',
   }
@@ -136,12 +160,25 @@ export function normalizeShift(value: unknown): ShiftEntry | null {
 
 export function parseShiftEntries(value: unknown): ShiftEntry[] {
   if (!Array.isArray(value)) throw new Error('Tip Tracker data must be a list of shifts.')
+  const ids = new Set<string>()
   return value
     .flatMap((entry) => {
       const shift = normalizeShift(entry)
-      return shift ? [shift] : []
+      if (!shift) return []
+      if (ids.has(shift.id)) shift.id = makeId()
+      ids.add(shift.id)
+      return [shift]
     })
     .toSorted((left, right) => left.date.localeCompare(right.date))
+}
+
+export function readWeeklyGoal(value: unknown): number {
+  const goal = Number(value)
+  return Number.isFinite(goal) && goal > 0 ? roundMoney(goal) : 0
+}
+
+export function loadWeeklyGoal() {
+  return readWeeklyGoal(window.localStorage.getItem(WEEKLY_GOAL_KEY))
 }
 
 export function loadShiftEntries(): ShiftEntry[] {
@@ -149,16 +186,22 @@ export function loadShiftEntries(): ShiftEntry[] {
   for (const key of [TIP_STORAGE_KEY, ...LEGACY_KEYS]) {
     const raw = window.localStorage.getItem(key)
     if (!raw) continue
+    let entries: ShiftEntry[]
     try {
-      const entries = parseShiftEntries(JSON.parse(raw))
-      const serialized = JSON.stringify(entries)
-      if (key !== TIP_STORAGE_KEY || serialized !== raw) {
-        window.localStorage.setItem(TIP_STORAGE_KEY, serialized)
-      }
-      return entries
+      entries = parseShiftEntries(JSON.parse(raw))
     } catch {
       window.localStorage.setItem(`${key}-recovery`, raw)
+      continue
     }
+    const serialized = JSON.stringify(entries)
+    if (key !== TIP_STORAGE_KEY || serialized !== raw) {
+      try {
+        window.localStorage.setItem(TIP_STORAGE_KEY, serialized)
+      } catch {
+        // A larger migrated record can exceed quota. Keep the original readable and exportable.
+      }
+    }
+    return entries
   }
   return []
 }
