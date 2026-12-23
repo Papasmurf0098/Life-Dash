@@ -225,3 +225,7 @@
 .st-payment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--st-edge); border-radius: 14px; gap: 10px; min-width: 0; }
 .st-payment legend { color: var(--st-soft); font-size: .9rem; }
 @media (max-width: 440px) { .st-payment { grid-template-columns: 1fr; } }
+.st-balance { padding: 13px 0; border-top: 1px solid var(--st-edge); }
+@media (max-width: 410px) {
+  .st-tabs button { font-size: .83rem; padding-inline: 2px; }
+}

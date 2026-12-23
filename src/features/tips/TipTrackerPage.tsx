@@ -1,3 +1,4 @@
+import PaymentsPanel from './PaymentsPanel'
 import SettlementEditor from './SettlementEditor'
 import { loadLiveShift, saveLiveShift, type LiveShift } from './liveShift'
 import { useEffect, useRef, useState } from 'react'
@@ -143,7 +144,7 @@ export default function TipTrackerPage() {
         setTab('History')
       }} />
       <nav className="st-tabs" aria-label="Shift tools">
-        {['History', 'Insights', 'Planner'].map(name =>
+        {['History', 'Payments', 'Insights', 'Planner'].map(name =>
           <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>,
         )}
       </nav>
@@ -161,6 +162,7 @@ export default function TipTrackerPage() {
       </div>}
       {tab === 'Planner' ? <ShiftPlanner remaining={goal ? roundMoney(goal - report.elapsed.projectedEarnings) : 0} /> : <>
         <Filters entries={entries} filters={filters} update={setFilters} />
+        {tab === 'Payments' ? <PaymentsPanel entries={filtered} track={setPaymentEntry} /> : <>
         <section aria-label="Filtered totals" className="st-stats">
           <div>Projected pay<b>{money(totals.projectedEarnings)}</b><small>{totals.shifts} {totals.shifts === 1 ? 'shift' : 'shifts'} · {totals.hours.toFixed(2)} hr</small></div>
           <div>Net tips<b>{money(totals.netTips)}</b><small>{money(totals.tips)} gross · −{money(totals.tipOut)} tip-out</small></div>
@@ -183,6 +185,7 @@ export default function TipTrackerPage() {
                 if (!error) setFilters(initialFilters)
                 return error
               }} />}
+        </>}
       </>}
       {paymentEntry && <SettlementEditor entry={paymentEntry} close={() => setPaymentEntry(null)}
         save={updated => commit(entries.map(entry => entry.id === updated.id ? updated : entry), 'Payments saved')} />}

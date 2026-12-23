@@ -1,3 +1,4 @@
+import { parseSettlement } from '../features/tips/settlement'
 import { loadBulletinItems, parseBulletinItems, saveBulletinItems } from '../features/bulletin/bulletin'
 import { loadBudgetData, saveBudgetData } from '../features/budget/storage'
 import { buildExportPayload, parseBudgetData } from '../features/budget/budget'
@@ -42,6 +43,11 @@ export function restoreLifeDashBackup(raw: unknown): void {
   }
 
   const bulletin = parseBulletinItems(raw.modules.bulletin)
+  if (Array.isArray(raw.modules.tips)) {
+    for (const entry of raw.modules.tips) {
+      if (entry?.settlement !== undefined) parseSettlement(entry.settlement)
+    }
+  }
   const tips = parseShiftEntries(raw.modules.tips)
   const budget = parseBudgetData(raw.modules.budget)
 

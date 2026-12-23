@@ -1,17 +1,8 @@
+import { download } from './export'
 import { useRef, useState } from 'react'
 import { localDay, money, previewImport, shiftsCsv } from './reports'
 import { roundMoney, type ShiftEntry } from './tips'
 import { Dialog, type Editor } from './ShiftDialog'
-
-function download(text: string, extension: 'csv' | 'json') {
-  const type = extension === 'csv' ? 'text/csv;charset=utf-8' : 'application/json'
-  const url = URL.createObjectURL(new Blob([text], { type }))
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = `life-dash-shifts.${extension}`
-  anchor.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 
 interface Props {
   entries: ShiftEntry[]

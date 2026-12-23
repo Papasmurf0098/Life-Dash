@@ -1,3 +1,4 @@
+import { csvCell } from './export'
 import type { ShiftEntry } from './tips'
 
 export const channels = ['cash', 'payroll', 'other'] as const
@@ -50,4 +51,30 @@ export function tipBalance(entry: ShiftEntry) {
   const dueCents = Math.round(entry.tips * 100) - tipOut
   const receivedCents = settlement.payments.reduce((sum, payment) => sum + payment.cents, 0)
   return { dueCents, receivedCents, balanceCents: dueCents - receivedCents, estimated }
+}
+
+export function periodBalances(entries: ShiftEntry[], from: string, through: string) {
+  return entries.filter(entry => entry.date >= from && (!through || entry.date <= through)).map(entry => {
+    const balance = tipBalance(entry)
+    let status = 'Untracked'
+    if (balance) {
+      if (balance.balanceCents > 0) status = 'Outstanding'
+      else if (balance.balanceCents < 0) status = 'Needs review'
+      else status = 'Paid'
+    }
+    return { shiftId: entry.id, date: entry.date, section: entry.section, balance, status, entry }
+  })
+}
+
+export function statementCsv(rows: ReturnType<typeof periodBalances>) {
+  const header = 'Shift date,Section,Status,Net tips due,Received,Balance,Tip-out basis,Payment details'
+  return [header, ...rows.map(({ date, section, status, balance, entry }) => {
+    const amounts = balance
+      ? [balance.dueCents, balance.receivedCents, balance.balanceCents].map(amount => (amount / 100).toFixed(2))
+      : ['', '', '']
+    const basis = balance ? (balance.estimated ? 'Estimated' : 'Actual') : ''
+    const receipts = entry.settlement?.payments.map(item =>
+      `${item.date} ${item.channel} ${(item.cents / 100).toFixed(2)}`).join(' | ')
+    return [csvCell(date), csvCell(section), status, ...amounts, basis, csvCell(receipts ?? '')].join(',')
+  })].join('\r\n')
 }
