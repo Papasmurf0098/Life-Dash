@@ -5,6 +5,7 @@ import { filterShifts, initialFilters, localDay, money, weekReport } from './rep
 import WeekPanel, { ShiftPlanner } from './WeekPanel'
 import ShiftDialog, { type Editor } from './ShiftDialog'
 import ShiftHistory from './ShiftHistory'
+import LiveShiftPanel from './LiveShiftPanel'
 import Insights from './Insights'
 import './tracker.css'
 
@@ -118,6 +119,7 @@ export default function TipTrackerPage() {
         <div><h1>Shift Tracker</h1><small>Pre-tax projections · Separate from Budget</small></div>
         <button className="st-primary" onClick={() => setEditor({})}><Icon name="plus" size={18} />Log shift</button>
       </header>
+      <LiveShiftPanel />
       <WeekPanel report={report} goal={goal} setGoal={setGoal} today={today} selectDay={(date, hasShifts) => {
         if (!hasShifts) return setEditor({ date })
         setFilters({ ...initialFilters, period: 'Custom', from: date, to: date })

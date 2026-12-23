@@ -219,3 +219,6 @@
 .shift-dialog:has(.st-submit) { padding-bottom: 0; }
 .tips-page .st-submit p { flex-basis: 100%; margin: 0; }
 .shift-dialog input { scroll-margin-bottom: 74px; }
+.st-live { background: var(--st-surface); padding: 10px 18px; margin-bottom: 14px; border-radius: 18px; border: 1px solid var(--st-edge); }
+.st-live strong { color: var(--st-mint); }
+.st-live .st-tools { margin-top: 10px; }
