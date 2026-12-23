@@ -32,7 +32,7 @@ interface Props {
   editor: Editor
   entries: ShiftEntry[]
   close: () => void
-  save: (shift: ShiftEntry) => string
+  save: (shift: ShiftEntry) => Promise<string>
 }
 
 function initialDraft({ entry, copy, date, live }: Editor) {
@@ -66,7 +66,7 @@ export default function ShiftDialog({ editor, entries, close, save }: Props) {
   const editing = entry && !copy
   const original = editor.live ? finishDraft(editor.live).clock : entry?.clock
   const sameTimes = !copy && original && draft.start === original.start && draft.end === original.end &&
-    Number(draft.unpaid) === original.breakMinutes && draft.date === (editor.live?.startDate ?? entry?.date)
+    draft.date === (editor.live?.startDate ?? entry?.date)
   const clock = draft.timed ? {
     start: draft.start, end: draft.end, breakMinutes: Number(draft.unpaid),
     elapsedMinutes: sameTimes ? original.elapsedMinutes : undefined,
@@ -98,7 +98,7 @@ export default function ShiftDialog({ editor, entries, close, save }: Props) {
   return (
     <Dialog title={editor.live ? 'Finish shift' : editing ? 'Edit shift' : copy ? 'Reuse shift' : 'Log shift'} close={close}>
       {copy && <p>Section, service and hours copied. Enter the new shift’s earnings.</p>}
-      <form className="st-form" onSubmit={event => {
+      <form className="st-form" onSubmit={async event => {
         event.preventDefault()
         if (clock && !minutes) return setError('Check the times and unpaid break. Paid time must be positive and under 24 hours.')
         const shift = normalizeShift({
@@ -109,7 +109,7 @@ export default function ShiftDialog({ editor, entries, close, save }: Props) {
           foodSales: draft.food, liquorSales: draft.liquor, guests: draft.guests, notes: draft.notes, tags: draft.tags,
         })
         if (!shift) return setError('Enter a section, valid hours and tips.')
-        const message = save(shift)
+        const message = await save(shift)
         if (message) setError(message)
       }}>
         {field('date', 'Date', 'date', true)}

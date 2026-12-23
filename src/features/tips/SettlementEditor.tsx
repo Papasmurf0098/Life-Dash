@@ -6,7 +6,7 @@ import { toLocalDateString, type ShiftEntry } from './tips'
 
 interface Props {
   entry: ShiftEntry
-  save: (entry: ShiftEntry) => string
+  save: (entry: ShiftEntry) => Promise<string>
   close: () => void
 }
 
@@ -25,11 +25,11 @@ export default function SettlementEditor({ entry, save, close }: Props) {
 
   return <Dialog title="Tip payments" close={close}>
     <p>{entry.section} · {entry.date} · {money(entry.tips)} gross tips</p>
-    <form className="st-stack" onSubmit={event => {
+    <form className="st-stack" onSubmit={async event => {
       event.preventDefault()
       try {
         const settlement = parseSettlement({ actualTipOutCents, payments }, today)
-        const message = save({ ...entry, settlement })
+        const message = await save({ ...entry, settlement })
         if (message) setError(message)
         else close()
       } catch (cause) {

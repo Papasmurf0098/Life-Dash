@@ -49,23 +49,28 @@ export function loadLiveShift(): LiveShift | null {
   return draft
 }
 
-export async function saveLiveShift(next: LiveShift | null, expected: LiveShift | null) {
-  function write() {
-    const current = loadLiveShift()
-    if (current?.id !== expected?.id || current?.revision !== expected?.revision ||
-      (next && expected && (next.id !== expected.id || next.revision !== expected.revision + 1))) {
-      throw new Error('Clock changed in another tab. Load latest before continuing.')
-    }
-    if (next) {
-      paidMinutes(next, Date.now())
-      localStorage.setItem(LIVE_KEY, JSON.stringify(next))
-    } else {
-      localStorage.removeItem(LIVE_KEY)
-    }
-    window.dispatchEvent(new Event(LIVE_KEY))
+export async function withShiftLock<T>(operation: () => T): Promise<T> {
+  return navigator.locks ? navigator.locks.request(LIVE_KEY, operation) : operation()
+}
+
+// Caller holds the same lock for both shift history and the live clock.
+export function writeClock(next: LiveShift | null, expected: LiveShift | null) {
+  const current = loadLiveShift()
+  if (current?.id !== expected?.id || current?.revision !== expected?.revision ||
+    (next && expected && (next.id !== expected.id || next.revision !== expected.revision + 1))) {
+    throw new Error('Clock changed in another tab. Load latest before continuing.')
   }
-  if (navigator.locks) await navigator.locks.request(LIVE_KEY, write)
-  else write()
+  if (next) {
+    paidMinutes(next, Date.now())
+    localStorage.setItem(LIVE_KEY, JSON.stringify(next))
+  } else {
+    localStorage.removeItem(LIVE_KEY)
+  }
+  window.dispatchEvent(new Event(LIVE_KEY))
+}
+
+export function saveLiveShift(next: LiveShift | null, expected: LiveShift | null) {
+  return withShiftLock(() => writeClock(next, expected))
 }
 
 export function finishDraft(draft: LiveShift) {

@@ -16,7 +16,15 @@ interface Props {
 export default function LiveShiftPanel({ savedIds, review, openSaved }: Props) {
   const [draft, setDraft] = useState(readClock)
   const [now, setNow] = useState(Date.now)
-  const [mode, setMode] = useState<'start' | 'breaks' | 'discard' | null>(null)
+  const [dialog, setDialog] = useState<{
+    mode: 'start' | 'breaks' | 'discard', id?: string, revision?: number
+  } | null>(null)
+  const mode = dialog?.mode
+  const stale = dialog && (dialog.id !== draft?.id || dialog.revision !== draft?.revision)
+
+  function setMode(mode: 'start' | 'breaks' | 'discard' | null) {
+    setDialog(mode && { mode, id: draft?.id, revision: draft?.revision })
+  }
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -27,10 +35,15 @@ export default function LiveShiftPanel({ savedIds, review, openSaved }: Props) {
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    const sync = (event: StorageEvent) => {
+      if (!event.key || event.key === LIVE_KEY) refresh()
+    }
+    window.addEventListener('storage', sync)
     window.addEventListener(LIVE_KEY, refresh)
     window.addEventListener('focus', refresh)
     return () => {
       window.clearInterval(timer)
+      window.removeEventListener('storage', sync)
       window.removeEventListener(LIVE_KEY, refresh)
       window.removeEventListener('focus', refresh)
     }
@@ -104,6 +117,7 @@ export default function LiveShiftPanel({ savedIds, review, openSaved }: Props) {
       </> : <div className="st-row"><span>Working now?</span><button className="st-outline" onClick={() => setMode('start')}>Start shift</button></div>}
       {!mode && warning}
       {mode && <Dialog title={mode === 'start' ? 'Start shift' : mode === 'breaks' ? 'Edit breaks' : 'Discard this clock?'} close={() => { setMode(null); setError('') }}>
+        {stale ? <p role="alert">Clock changed in another tab. Cancel to review the latest clock.</p> :
         <form className="st-stack" onSubmit={event => {
           event.preventDefault()
           const form = new FormData(event.currentTarget)
@@ -143,7 +157,7 @@ export default function LiveShiftPanel({ savedIds, review, openSaved }: Props) {
           {mode === 'discard' && <p>This clears the clock and all recorded breaks.</p>}
           {warning}
           <button className="st-primary" disabled={busy}>{mode === 'start' ? 'Clock in' : mode === 'breaks' ? 'Save breaks' : 'Discard'}</button>
-        </form>
+        </form>}
       </Dialog>}
     </section>
   )

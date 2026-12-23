@@ -10,7 +10,7 @@ interface Props {
   edit: (editor: Editor) => void
   track: (shift: ShiftEntry) => void
   remove: (shift: ShiftEntry) => void
-  importShifts: (entries: ShiftEntry[], source: ShiftEntry[]) => string
+  importShifts: (entries: ShiftEntry[], source: ShiftEntry[]) => Promise<string>
 }
 
 function Transfer({ entries, filtered, importShifts }: Pick<Props, 'entries' | 'filtered' | 'importShifts'>) {
@@ -19,9 +19,9 @@ function Transfer({ entries, filtered, importShifts }: Pick<Props, 'entries' | '
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
-  function confirm(next: ShiftEntry[]) {
+  async function confirm(next: ShiftEntry[]) {
     if (!preview) return
-    const message = importShifts(next, preview.source)
+    const message = await importShifts(next, preview.source)
     setError(message)
     if (!message) setPreview(null)
   }

@@ -39,3 +39,14 @@ it('backup and the Undo snapshot preserve payment IDs', () => {
   expect(loadShiftEntries()).toEqual(undo)
   expect(previewImport(backup.modules.tips, []).additions).toEqual(entries)
 })
+
+it('rejects duplicate restored shifts and paid shifts with no stable identity', () => {
+  saveShiftEntries(entries)
+  for (const invalid of [[paid, paid], [{ ...paid, id: undefined }]]) {
+    const backup = JSON.parse(buildLifeDashBackup())
+    backup.modules.tips = invalid
+    expect(() => restoreLifeDashBackup(backup)).toThrow()
+    expect(() => previewImport(invalid, [])).toThrow()
+    expect(loadShiftEntries()).toEqual(entries)
+  }
+})

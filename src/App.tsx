@@ -1,4 +1,4 @@
-import { loadLiveShift, saveLiveShift } from './features/tips/liveShift'
+import { loadLiveShift, withShiftLock, writeClock } from './features/tips/liveShift'
 import { useEffect, useRef, useState } from 'react'
 import HomePage from './HomePage'
 import BudgetPage from './features/budget/App'
@@ -108,8 +108,14 @@ export default function App() {
                   const live = loadLiveShift()
                   const discard = live && !window.confirm('Keep your active shift clock during restore? Choose Cancel to review discarding it.')
                   if (discard && !window.confirm('Discard the active clock and restore this backup? Cancel stops the restore.')) return
-                  restoreLifeDashBackup(data)
-                  if (discard) await saveLiveShift(null, live)
+                  await withShiftLock(() => {
+                    const latest = loadLiveShift()
+                    if (latest?.id !== live?.id || latest?.revision !== live?.revision) {
+                      throw new Error('Clock changed. Review the active shift before restoring.')
+                    }
+                    restoreLifeDashBackup(data)
+                    if (discard) writeClock(null, live)
+                  })
                   setRestoreMessage('Backup restored. Reloading Life Dash…')
                   window.setTimeout(() => window.location.reload(), 700)
                 } catch (error) {

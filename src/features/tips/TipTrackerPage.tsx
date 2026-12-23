@@ -1,7 +1,7 @@
 import ShiftComparison from './ShiftComparison'
 import PaymentsPanel from './PaymentsPanel'
 import SettlementEditor from './SettlementEditor'
-import { loadLiveShift, saveLiveShift, type LiveShift } from './liveShift'
+import { loadLiveShift, withShiftLock, writeClock, type LiveShift } from './liveShift'
 import { useEffect, useRef, useState } from 'react'
 import Icon from '../../shared/Icon'
 import { aggregateShifts, loadShiftEntries, loadWeeklyGoal, roundMoney, saveShiftEntries, SERVICES, TIP_STORAGE_KEY, TIP_TAGS, toLocalDateString, type ShiftEntry } from './tips'
@@ -90,40 +90,45 @@ export default function TipTrackerPage() {
     }
   }, [])
 
-  function commit(next: ShiftEntry[], message: string, reversible = true) {
+  async function commit(next: ShiftEntry[], message: string, reversible = true, live?: LiveShift) {
     const sorted = next.toSorted((a, b) => a.date.localeCompare(b.date))
+    const expected = snapshot.current
     try {
-      if (localStorage.getItem(TIP_STORAGE_KEY) !== snapshot.current) {
-        return 'Shifts changed in another tab. Reload the tracker before saving.'
-      }
-      saveShiftEntries(sorted)
-      snapshot.current = localStorage.getItem(TIP_STORAGE_KEY)
+      return await withShiftLock(() => {
+        if (localStorage.getItem(TIP_STORAGE_KEY) !== expected) {
+          return 'Shifts changed. Reload the tracker before saving.'
+        }
+        if (live) {
+          const latest = loadLiveShift()
+          if (latest?.id !== live.id || latest.revision !== live.revision || entries.some(item => item.id === live.id)) {
+            return 'Clock changed. Close this editor and review the latest shift.'
+          }
+        }
+        saveShiftEntries(sorted)
+        snapshot.current = localStorage.getItem(TIP_STORAGE_KEY)
+        let notice = message
+        try {
+          if (live) writeClock(null, live)
+          if (!reversible && undoClock.current && !loadLiveShift()) writeClock(undoClock.current, null)
+        } catch {
+          notice = message + '. Check the clock before starting another shift.'
+        }
+        undoClock.current = live ?? null
+        setEntries(sorted)
+        setUndo(reversible ? entries : null)
+        setStatus(notice)
+        return ''
+      })
     } catch {
       return 'Unable to save shifts. Check device storage and try again.'
     }
-    undoClock.current = null
-    setEntries(sorted)
-    setUndo(reversible ? entries : null)
-    setStatus(message)
-    return ''
   }
 
-  function save(shift: ShiftEntry) {
-    const live = editor?.live
-    if (live) {
-      const latest = loadLiveShift()
-      if (latest?.id !== live.id || latest.revision !== live.revision || entries.some(item => item.id === live.id)) {
-        return 'Clock changed. Close this editor and review the latest shift.'
-      }
-    }
+  async function save(shift: ShiftEntry) {
     const editing = editor?.entry && !editor.copy
     const next = editing ? entries.map(item => item.id === shift.id ? shift : item) : [...entries, shift]
-    const error = commit(next, editing ? 'Shift updated' : 'Shift saved')
+    const error = await commit(next, editing ? 'Shift updated' : 'Shift saved', true, editor?.live)
     if (!error) {
-      if (live) {
-        undoClock.current = live
-        void saveLiveShift(null, live).catch(() => setStatus('Shift saved. Check the clock before starting another shift.'))
-      }
       if (!filterShifts([shift], filters, today).length) setFilters(initialFilters)
       setEditor(null)
       setTab('History')
@@ -151,13 +156,9 @@ export default function TipTrackerPage() {
       </nav>
       {status && <div className="st-notice st-row" role="status">
         {status}
-        {undo && <button className="st-text" onClick={() => {
-          const restore = undoClock.current
-          const error = commit(undo, 'Change undone', false)
+        {undo && <button className="st-text" onClick={async () => {
+          const error = await commit(undo, 'Change undone', false)
           if (error) setStatus(error)
-          else if (restore && !loadLiveShift()) {
-            void saveLiveShift(restore, null).catch(() => setStatus('Change undone. Could not restore the clock.'))
-          }
         }}>Undo</button>}
         <button className="st-text" onClick={() => setStatus('')}>Dismiss</button>
       </div>}
@@ -176,16 +177,16 @@ export default function TipTrackerPage() {
         {tab === 'Insights'
           ? <Insights entries={entries} filtered={filtered} totals={totals} today={today} />
           : <ShiftHistory entries={entries} filtered={filtered} edit={setEditor} track={setPaymentEntry}
-              remove={shift => {
-                const error = commit(entries.filter(item => item.id !== shift.id), 'Shift deleted')
+              remove={async shift => {
+                const error = await commit(entries.filter(item => item.id !== shift.id), 'Shift deleted')
                 if (error) setStatus(error)
                 else if (filters.section && !entries.some(item => item.id !== shift.id && item.section === filters.section)) {
                   setFilters({ ...filters, section: '' })
                 }
               }}
-              importShifts={(next, source) => {
+              importShifts={async (next, source) => {
                 if (source !== entries) return 'History changed. Choose your file again to review the updated totals.'
-                const error = commit(next, 'Shifts imported')
+                const error = await commit(next, 'Shifts imported')
                 if (!error) setFilters(initialFilters)
                 return error
               }} />}

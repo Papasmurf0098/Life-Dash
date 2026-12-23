@@ -122,7 +122,10 @@ export function previewImport(data: unknown, existing: ShiftEntry[]) {
   const known = new Set(existing.map(fingerprint))
   const additions: ShiftEntry[] = []
   const shifts = data.map((raw, index) => {
-    if (raw?.settlement !== undefined) parseSettlement(raw.settlement)
+    if (raw?.settlement !== undefined) {
+      if (typeof raw.id !== 'string' || !raw.id.trim()) throw new Error('A tracked shift needs an ID.')
+      parseSettlement(raw.settlement)
+    }
     const entry = normalizeShift(raw)
     if (!entry || typeof raw.section !== 'string' || (raw.id != null && typeof raw.id !== 'string') ||
         toLocalDateString(localDay(entry.date)) !== entry.date ||
