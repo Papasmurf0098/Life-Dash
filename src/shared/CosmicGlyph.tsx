@@ -1,4 +1,4 @@
-type CosmicGlyphVariant = 'overview' | 'bulletin' | 'earnings' | 'budget'
+type CosmicGlyphVariant = 'overview' | 'earnings' | 'budget'
 
 interface CosmicGlyphProps {
   variant: CosmicGlyphVariant
@@ -39,13 +39,6 @@ export default function CosmicGlyph({ variant }: CosmicGlyphProps) {
               <path d="M120 82L153 101V139L120 158L87 139V101Z" />
               <path d="M120 99L138 109.5V130.5L120 141L102 130.5V109.5Z" />
               <path d="M120 82V99M153 101L138 109.5M153 139L138 130.5M120 158V141M87 139L102 130.5M87 101L102 109.5" />
-            </>
-          ) : null}
-          {variant === 'bulletin' ? (
-            <>
-              <path d="M120 82L158 120L120 158L82 120Z" />
-              <path d="M120 100L140 120L120 140L100 120Z" />
-              <circle cx="120" cy="120" r="5" />
             </>
           ) : null}
           {variant === 'earnings' ? (

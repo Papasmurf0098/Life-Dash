@@ -5,10 +5,10 @@ Life Dash is a private, local-first personal command center for priorities, proj
 ## Modules
 
 - **Overview** surfaces the most useful signals from every module without mixing their accounting.
-- **Bulletin** captures prioritized notes, tasks, due dates, and completed items.
+- **Quick Capture** opens the existing Quick Capture app inside Life Dash with its inbox, planning, and goal tools. Use **Open Quick Capture in a new tab** to open it directly.
 - **Shift Tracker** records service shifts and compares section performance.
 - **Take-home Budget** plans expenses and tracks only money that actually reached you.
-- **Backup & restore** exports or restores all three modules in one versioned JSON file.
+- **Backup & restore** exports or restores Shifts, Budget, and archived Bulletin items in one versioned JSON file. Use the Quick Capture backup tools for captures.
 
 ## Shift earnings model
 
@@ -43,7 +43,7 @@ npm run build
 
 Life Dash stores data in the browser's `localStorage`. It preserves the original storage keys so data from the earlier standalone modules continues to load. Data does not leave the device unless a backup file is downloaded and moved by the user.
 
-Because browser storage can be cleared, download a full backup periodically from **Backup & restore**.
+Quick Capture uses its own local storage keys. On GitHub Pages, both views use the same site and can access the same data within the same browser storage context. If you use a separate installed copy or browser, export a Quick Capture backup from that copy and import it where you want to use those entries. Archived Bulletin items are included in Life Dash backups and do not import automatically.
 
 ## Deployment
 

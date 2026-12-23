@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 export type IconName =
   | 'orbit'
-  | 'bulletin'
+  | 'capture'
   | 'shifts'
   | 'wallet'
   | 'backup'
@@ -35,7 +35,7 @@ export default function Icon({ name, size = 20, className = '' }: IconProps) {
         <circle cx="18.9" cy="7.1" r="1" fill="currentColor" stroke="none" />
       </>
     ),
-    bulletin: (
+    capture: (
       <>
         <path d="M7 4.5h10a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z" {...common} />
         <path d="M9 2.8v3.4M15 2.8v3.4M8.5 10h7M8.5 14h4.5" {...common} />
