@@ -1,42 +1,47 @@
 import { useEffect, useRef, useState } from 'react'
 import HomePage from './HomePage'
-import BulletinPage from './features/bulletin/BulletinPage'
 import BudgetPage from './features/budget/App'
+import QuickCapturePage from './features/quick-capture/QuickCapturePage'
 import TipTrackerPage from './features/tips/TipTrackerPage'
 import { LIFE_DASH_DATA_EVENT } from './shared/events'
 import { downloadLifeDashBackup, restoreLifeDashBackup } from './shared/backup'
 import Icon, { type IconName } from './shared/Icon'
 
-export type AppRoute = 'home' | 'bulletin' | 'tips' | 'budget'
+export type AppRoute = 'home' | 'quick-capture' | 'tips' | 'budget'
 
 const ROUTES: Array<{ id: AppRoute; label: string; shortLabel: string; icon: IconName }> = [
   { id: 'home', label: 'Overview', shortLabel: 'Home', icon: 'orbit' },
-  { id: 'bulletin', label: 'Bulletin', shortLabel: 'Bulletin', icon: 'bulletin' },
+  { id: 'quick-capture', label: 'Quick Capture', shortLabel: 'Capture', icon: 'capture' },
   { id: 'tips', label: 'Shift Tracker', shortLabel: 'Shifts', icon: 'shifts' },
   { id: 'budget', label: 'Take-home Budget', shortLabel: 'Budget', icon: 'wallet' },
 ]
 
 function getInitialRoute(): AppRoute {
   const hash = window.location.hash.replace('#/', '')
+  if (hash === 'bulletin') return 'quick-capture'
   return ROUTES.some((route) => route.id === hash) ? (hash as AppRoute) : 'home'
 }
 
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(getInitialRoute)
+  const [captureOpened, setCaptureOpened] = useState(route === 'quick-capture')
   const [revision, setRevision] = useState(0)
   const [backupOpen, setBackupOpen] = useState(false)
   const [restoreMessage, setRestoreMessage] = useState('')
   const importRef = useRef<HTMLInputElement>(null)
 
   const navigate = (next: AppRoute) => {
-    setRoute(next)
     window.location.hash = `/${next}`
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   useEffect(() => {
     document.documentElement.dataset.theme = 'dark'
-    const onHashChange = () => setRoute(getInitialRoute())
+    const onHashChange = () => {
+      const next = getInitialRoute()
+      setRoute(next)
+      if (next === 'quick-capture') setCaptureOpened(true)
+    }
     const onDataChange = () => setRevision((value) => value + 1)
     window.addEventListener('hashchange', onHashChange)
     window.addEventListener(LIFE_DASH_DATA_EVENT, onDataChange)
@@ -55,7 +60,7 @@ export default function App() {
         </button>
         <nav className="primary-nav" aria-label="Life Dash sections">
           {ROUTES.map((item) => (
-            <button key={item.id} type="button" className={`nav-route-${item.id} ${route === item.id ? 'is-active' : ''}`} onClick={() => navigate(item.id)}>
+            <button key={item.id} type="button" aria-current={route === item.id ? 'page' : undefined} className={`nav-route-${item.id} ${route === item.id ? 'is-active' : ''}`} onClick={() => navigate(item.id)}>
               <span className="nav-glyph"><Icon name={item.icon} size={18} /></span><span>{item.label}</span>
             </button>
           ))}
@@ -72,9 +77,9 @@ export default function App() {
           <p>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
           <button className="icon-label" type="button" onClick={() => setBackupOpen(true)}><Icon name="backup" size={15} />Backup</button>
         </header>
-        <main id="main-content" key={route}>
+        <main id="main-content">
           {route === 'home' ? <HomePage onNavigate={navigate} revision={revision} /> : null}
-          {route === 'bulletin' ? <BulletinPage /> : null}
+          {captureOpened ? <QuickCapturePage hidden={route !== 'quick-capture'} /> : null}
           {route === 'tips' ? <TipTrackerPage /> : null}
           {route === 'budget' ? <div className="budget-host"><BudgetPage /></div> : null}
         </main>
@@ -82,7 +87,7 @@ export default function App() {
 
       <nav className="mobile-nav" aria-label="Life Dash sections">
         {ROUTES.map((item) => (
-          <button key={item.id} type="button" className={`nav-route-${item.id} ${route === item.id ? 'is-active' : ''}`} onClick={() => navigate(item.id)}><Icon name={item.icon} size={19} /><small>{item.shortLabel}</small></button>
+          <button key={item.id} type="button" aria-label={item.id === 'quick-capture' ? item.label : undefined} aria-current={route === item.id ? 'page' : undefined} className={`nav-route-${item.id} ${route === item.id ? 'is-active' : ''}`} onClick={() => navigate(item.id)}><Icon name={item.icon} size={19} /><small>{item.shortLabel}</small></button>
         ))}
       </nav>
 
@@ -90,7 +95,7 @@ export default function App() {
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setBackupOpen(false)}>
           <section className="modal-card backup-card" role="dialog" aria-modal="true" aria-labelledby="backup-title" onMouseDown={(event) => event.stopPropagation()}>
             <div className="section-title-row"><div><h2 id="backup-title">Backup & restore</h2></div><button className="icon-action" type="button" onClick={() => setBackupOpen(false)}>Close</button></div>
-            <p>Includes Bulletin, Shifts, and Budget. Restore replaces current data.</p>
+            <p>Includes Shifts, Budget, and archived Bulletin items. Restore replaces that data. Back up captures from inside Quick Capture.</p>
             <div className="backup-actions">
               <button className="primary-action" type="button" onClick={downloadLifeDashBackup}>Download full backup</button>
               <button className="secondary-action" type="button" onClick={() => importRef.current?.click()}>Restore from backup</button>

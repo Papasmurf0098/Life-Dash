@@ -21,7 +21,7 @@ export default defineConfig({
       manifest: {
         name: 'Life Dash',
         short_name: 'Life Dash',
-        description: 'A private, local-first dashboard for priorities, shifts, and take-home budgeting.',
+        description: 'A private, local-first dashboard for Quick Capture, shifts, and take-home budgeting.',
         theme_color: '#080515',
         background_color: '#080515',
         display: 'standalone',
